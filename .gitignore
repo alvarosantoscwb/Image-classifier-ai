@@ -1,0 +1,7 @@
+node_modules/
+uploads/
+__pycache__/
+*.pyc
+python/model/
+data/
+.DS_Store

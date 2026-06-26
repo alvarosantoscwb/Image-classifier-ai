@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Classificador de Imagens com IA</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', -apple-system, sans-serif;
+      background: #0a0a14; color: #e0e0e0;
+      min-height: 100vh; padding: 2rem 1rem;
+      display: flex; flex-direction: column; align-items: center;
+    }
+    .container {
+      max-width: 680px; width: 100%;
+    }
+
+    /* Header */
+    header { text-align: center; margin-bottom: 2rem; }
+    header h1 { font-size: 1.75rem; font-weight: 700; color: #fff; letter-spacing: -0.5px; }
+    header h1 span { color: #7c6aff; }
+    header p { color: #888; margin-top: 0.4rem; font-size: 0.95rem; }
+
+    /* Badge */
+    .model-badge {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      background: #1a1a2e; border: 1px solid #2a2a44;
+      padding: 0.4rem 1rem; border-radius: 20px; margin-top: 0.75rem;
+      font-size: 0.8rem; color: #aaa;
+    }
+    .model-badge .dot { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; }
+
+    /* Classes grid */
+    .classes-section {
+      background: #12121e; border-radius: 14px; padding: 1.5rem;
+      margin-bottom: 1.5rem; border: 1px solid #1e1e32;
+    }
+    .classes-section h2 {
+      font-size: 0.85rem; text-transform: uppercase; letter-spacing: 1px;
+      color: #666; margin-bottom: 1rem; font-weight: 600;
+    }
+    .classes-grid {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.75rem;
+    }
+    .class-card {
+      background: #1a1a2e; border: 1px solid #2a2a44;
+      border-radius: 10px; padding: 0.75rem 0.5rem;
+      text-align: center; transition: all 0.2s;
+    }
+    .class-card:hover { border-color: #7c6aff; background: #1f1f36; }
+    .class-card .emoji { font-size: 1.5rem; display: block; margin-bottom: 0.25rem; }
+    .class-card .label { font-size: 0.7rem; color: #aaa; font-weight: 500; }
+
+    /* Upload */
+    .upload-card {
+      background: #12121e; border-radius: 14px; padding: 1.5rem;
+      border: 1px solid #1e1e32;
+    }
+    .upload-area {
+      position: relative;
+      border: 2px dashed #2a2a44; border-radius: 12px; padding: 2.5rem 2rem;
+      text-align: center; cursor: pointer; transition: all 0.3s;
+      min-height: 220px; display: flex; align-items: center; justify-content: center;
+    }
+    .upload-area:hover, .upload-area.dragover {
+      border-color: #7c6aff; background: rgba(124,106,255,0.04);
+    }
+    .upload-area.has-image { border-style: solid; border-color: #7c6aff; background: rgba(124,106,255,0.06); }
+    .upload-area input { display: none; }
+    .upload-area img {
+      max-width: 100%; max-height: 260px; border-radius: 8px;
+    }
+    .remove-btn {
+      position: absolute; top: 8px; right: 8px;
+      width: 32px; height: 32px; border-radius: 50%;
+      background: rgba(0,0,0,0.6); border: none; color: #fff;
+      font-size: 1.3rem; cursor: pointer; display: none;
+      align-items: center; justify-content: center; line-height: 1;
+      transition: background 0.2s; z-index: 2;
+    }
+    .remove-btn:hover { background: rgba(255,50,50,0.8); }
+    .has-image .remove-btn { display: flex; }
+    .preview-text { color: #555; }
+    .preview-text .upload-icon { font-size: 2.5rem; display: block; margin-bottom: 0.5rem; }
+    .preview-text .hint { font-size: 0.85rem; margin-top: 0.3rem; color: #444; }
+
+    .predict-btn {
+      width: 100%; padding: 0.9rem; margin-top: 1rem;
+      background: linear-gradient(135deg, #7c6aff, #5a4bd1); color: #fff;
+      border: none; border-radius: 10px; font-size: 1rem; font-weight: 600;
+      cursor: pointer; transition: all 0.3s; font-family: inherit;
+    }
+    .predict-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 20px rgba(124,106,255,0.3); }
+    .predict-btn:disabled { background: #222; color: #555; transform: none; box-shadow: none; cursor: not-allowed; }
+
+    .loading {
+      margin-top: 1rem; text-align: center; color: #888; display: none;
+      padding: 1rem; background: #12121e; border-radius: 10px; border: 1px solid #1e1e32;
+    }
+    .loading.show { display: flex; align-items: center; justify-content: center; gap: 0.75rem; }
+    .spinner {
+      width: 20px; height: 20px;
+      border: 3px solid #2a2a44; border-top-color: #7c6aff; border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .result {
+      margin-top: 1rem; padding: 1.5rem; border-radius: 12px;
+      background: #12121e; border: 1px solid #1e1e32; display: none;
+    }
+    .result.show { display: block; }
+    .result-header { display: flex; align-items: center; gap: 1rem; }
+    .result .emoji-big { font-size: 2.5rem; }
+    .result .class-name { font-size: 1.4rem; color: #7c6aff; font-weight: 700; }
+    .result .confidence {
+      color: #4ade80; font-size: 0.95rem; margin-top: 0.2rem;
+      display: flex; align-items: center; gap: 0.4rem;
+    }
+    .result .confidence .bar {
+      display: inline-block; height: 6px; border-radius: 3px;
+      background: linear-gradient(90deg, #4ade80, #22c55e);
+      transition: width 0.5s ease;
+    }
+    .result .error { color: #ff5252; font-weight: 600; }
+
+    .result .top5 {
+      margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #1e1e32;
+    }
+    .result .top5 h3 { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; color: #666; margin-bottom: 0.5rem; }
+    .result .top5-item {
+      display: flex; align-items: center; gap: 0.5rem;
+      padding: 0.3rem 0; font-size: 0.85rem;
+    }
+    .result .top5-item .rank { color: #555; font-weight: 600; width: 1.2rem; }
+    .result .top5-item .top5-label { flex: 1; }
+    .result .top5-item .top5-bar {
+      height: 6px; border-radius: 3px; background: #2a2a44;
+      flex: 2; overflow: hidden;
+    }
+    .result .top5-item .top5-bar .fill {
+      height: 100%; border-radius: 3px; background: #7c6aff;
+      transition: width 0.5s ease;
+    }
+    .result .top5-item .top5-pct { color: #888; font-size: 0.8rem; width: 3rem; text-align: right; }
+
+    footer {
+      text-align: center; margin-top: 2rem; color: #444;
+      font-size: 0.75rem;
+    }
+
+    @media (max-width: 500px) {
+      .classes-grid { grid-template-columns: repeat(5, 1fr); gap: 0.5rem; }
+      .class-card { padding: 0.5rem 0.3rem; }
+      .class-card .emoji { font-size: 1.2rem; }
+      .class-card .label { font-size: 0.6rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🔍 <span>Classificador</span> de Imagens</h1>
+      <p>Faça upload de uma foto e a IA identifica o objeto pra você</p>
+      <div class="model-badge">
+        <span class="dot"></span>
+        Modelo: CNN treinada com CIFAR-10
+      </div>
+    </header>
+
+    <div class="classes-section">
+      <h2>📂 O que a IA reconhece</h2>
+      <div class="classes-grid" id="classesGrid"></div>
+    </div>
+
+    <div class="upload-card">
+      <div class="upload-area" id="uploadArea">
+        <input type="file" id="fileInput" accept="image/*">
+        <button class="remove-btn" id="removeBtn" type="button">&times;</button>
+        <div class="preview-text" id="previewText">
+          <span class="upload-icon">📁</span>
+          Clique ou arraste uma imagem aqui
+          <div class="hint">JPG, PNG ou WebP</div>
+        </div>
+        <img id="previewImage" style="display:none">
+      </div>
+
+      <div class="results-container" style="min-height: 200px">
+        <button class="predict-btn" id="predictBtn" disabled>Classificar imagem</button>
+
+        <div class="loading" id="loading">
+          <span class="spinner"></span> Analisando imagem...
+        </div>
+
+        <div class="result" id="result">
+          <div class="result-header">
+            <span class="emoji-big" id="resultEmoji">❓</span>
+            <div>
+              <div class="class-name" id="className">-</div>
+              <div class="confidence" id="confidence"></div>
+            </div>
+          </div>
+          <div class="top5" id="top5" style="display:none">
+            <h3>📊 Top 5 probabilidades</h3>
+            <div id="top5List"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer>
+      Projeto portfolio — PyTorch + FastAPI + Node.js
+    </footer>
+  </div>
+
+  <script>
+    const CLASSES = [
+      { name: "airplane", label: "Avião", emoji: "✈️" },
+      { name: "automobile", label: "Carro", emoji: "🚗" },
+      { name: "bird", label: "Pássaro", emoji: "🐦" },
+      { name: "cat", label: "Gato", emoji: "🐱" },
+      { name: "deer", label: "Cervo", emoji: "🦌" },
+      { name: "dog", label: "Cachorro", emoji: "🐶" },
+      { name: "frog", label: "Sapo", emoji: "🐸" },
+      { name: "horse", label: "Cavalo", emoji: "🐴" },
+      { name: "ship", label: "Navio", emoji: "🚢" },
+      { name: "truck", label: "Caminhão", emoji: "🚛" },
+    ];
+
+    const EMOJI_MAP = Object.fromEntries(CLASSES.map(c => [c.name, c.emoji]));
+    const LABEL_MAP = Object.fromEntries(CLASSES.map(c => [c.name, c.label]));
+
+    // Render classes grid
+    const grid = document.getElementById('classesGrid');
+    CLASSES.forEach(c => {
+      const card = document.createElement('div');
+      card.className = 'class-card';
+      card.innerHTML = `<span class="emoji">${c.emoji}</span><span class="label">${c.label}</span>`;
+      grid.appendChild(card);
+    });
+
+    // Upload logic
+    const uploadArea = document.getElementById('uploadArea');
+    const fileInput = document.getElementById('fileInput');
+    const previewText = document.getElementById('previewText');
+    const previewImage = document.getElementById('previewImage');
+    const predictBtn = document.getElementById('predictBtn');
+    const loading = document.getElementById('loading');
+    const result = document.getElementById('result');
+    const className = document.getElementById('className');
+    const confidence = document.getElementById('confidence');
+    const resultEmoji = document.getElementById('resultEmoji');
+    const top5 = document.getElementById('top5');
+    const top5List = document.getElementById('top5List');
+
+    uploadArea.addEventListener('click', () => fileInput.click());
+
+    uploadArea.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      uploadArea.classList.add('dragover');
+    });
+    uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('dragover'));
+    uploadArea.addEventListener('drop', (e) => {
+      e.preventDefault();
+      uploadArea.classList.remove('dragover');
+      if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files.length) handleFile(fileInput.files[0]);
+    });
+
+    function handleFile(file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        previewImage.src = e.target.result;
+        previewImage.style.display = 'block';
+        previewText.style.display = 'none';
+        uploadArea.classList.add('has-image');
+        predictBtn.disabled = false;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function resetUpload() {
+      fileInput.value = '';
+      previewImage.src = '';
+      previewImage.style.display = 'none';
+      previewText.style.display = '';
+      uploadArea.classList.remove('has-image');
+      predictBtn.disabled = true;
+      result.classList.remove('show');
+      loading.classList.remove('show');
+    }
+
+    removeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      resetUpload();
+    });
+
+    predictBtn.addEventListener('click', async () => {
+      const file = fileInput.files[0];
+      if (!file) return;
+
+      result.classList.remove('show');
+      loading.classList.add('show');
+      predictBtn.disabled = true;
+
+      const formData = new FormData();
+      formData.append('image', file);
+
+      try {
+        const resp = await fetch('/api/predict', { method: 'POST', body: formData });
+        const data = await resp.json();
+
+        if (data.error) {
+          className.textContent = data.error;
+          className.className = 'error';
+          confidence.textContent = '';
+          resultEmoji.textContent = '❌';
+          top5.style.display = 'none';
+        } else {
+          className.textContent = LABEL_MAP[data.predicted_class] || data.predicted_class;
+          className.className = 'class-name';
+          const pct = (data.confidence * 100).toFixed(2);
+          confidence.innerHTML = `Confiança: <span class="bar" style="width:${Math.min(pct, 100)}px"></span> ${pct}%`;
+          resultEmoji.textContent = EMOJI_MAP[data.predicted_class] || '❓';
+
+          if (data.top5 && data.top5.length) {
+            top5.style.display = 'block';
+            top5List.innerHTML = data.top5.map((item, i) => `
+              <div class="top5-item">
+                <span class="rank">#${i + 1}</span>
+                <span class="top5-label">${EMOJI_MAP[item.class] || ''} ${LABEL_MAP[item.class] || item.class}</span>
+                <span class="top5-bar"><span class="fill" style="width:${item.confidence * 100}%"></span></span>
+                <span class="top5-pct">${(item.confidence * 100).toFixed(1)}%</span>
+              </div>
+            `).join('');
+          } else {
+            top5.style.display = 'none';
+          }
+        }
+        result.classList.add('show');
+      } catch (err) {
+        className.textContent = 'Erro ao conectar com o servidor';
+        className.className = 'error';
+        confidence.textContent = '';
+        resultEmoji.textContent = '❌';
+        top5.style.display = 'none';
+        result.classList.add('show');
+      } finally {
+        loading.classList.remove('show');
+        predictBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
